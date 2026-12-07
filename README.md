@@ -1,18 +1,20 @@
 # Decoupled Full-Stack Microservices Orchestration on Local Kubernetes (Minikube)
 
-- **Author:** Zaher Khan
-- **Repository:** `https://github.com`
-- **Container Orchestrator:** Kubernetes (Minikube via Docker Driver)
+- **Student Name:** Zaher Khan
+- **GitHub Repository:** https://github.com
+- **Orchestration Platform:** Local Kubernetes Cluster via Minikube (`--driver=docker`)
 - **Application Stack:** Python Flask REST API (`port 5000`) & Node.js Express Frontend (`port 3000`)
 
 ---
 
-## 1. Architectural Overview & System Design
+## 1. Architectural Overview & C1-Level Technical Explanation
 
-This repository contains the complete source code, Dockerfiles, declarative Kubernetes YAML manifests, and technical documentation for deploying a containerized two-tier web application onto a local single-node Kubernetes cluster provisioned via **Minikube**.
+In this DevOps assessment, a containerized two-tier full-stack application—comprising an **Express/Node.js frontend** and a **Flask/Python REST API backend**—was architected, deployed, and validated on a local single-node Kubernetes cluster provisioned via **Minikube**. Rather than relying on imperative container execution, the architecture leverages declarative Kubernetes `Deployment` and `Service` YAML manifests to enforce desired-state reconciliation, horizontal pod replication, internal DNS service discovery, and controlled external browser ingress.
 
-* **Backend Tier (`k8s/backend.yaml`):** Orchestrates two replicated pods of the Python Flask REST API (`backend-deployment`) built from `zaherkhan/k8s-backend:v1`. Traffic is routed internally via a `ClusterIP` Service (`backend-service` on port `5000`), isolating the API tier from direct external exposure while providing stable Kubernetes internal DNS resolution.
-* **Frontend Tier (`k8s/frontend.yaml`):** Orchestrates two replicated pods of the Node.js Express web interface (`frontend-deployment`) built from `zaherkhan/k8s-frontend:v1`. The deployment injects `BACKEND_URL=http://backend-service:5000/submit` as an environment variable, decoupling service discovery from ephemeral pod IP addresses. External browser ingress is exposed through a `NodePort` Service (`frontend-service` mapping port `3000` to external `nodePort: 30080`).
+* **Cluster Initialization & Local Image Daemon Integration:** A local Kubernetes control plane was initialized using Minikube with the Docker driver (`minikube start --driver=docker`). By binding the shell's Docker CLI context directly to Minikube's internal container runtime (`eval $(minikube docker-env)`), custom container images (`zaherkhan/k8s-backend:v1` and `zaherkhan/k8s-frontend:v1`) were built locally inside the cluster node, eliminating external registry latency and preventing `ImagePullBackOff` errors via `imagePullPolicy: Never`.
+* **Backend Microservice Tier (`k8s/backend.yaml`):** The Flask API tier was orchestrated via a Kubernetes `Deployment` (`backend-deployment`) maintaining two replicated pods on container port `5000`. Network isolation was enforced by exposing these pods exclusively through an internal `ClusterIP` Service (`backend-service`), establishing a stable internal DNS endpoint (`http://backend-service:5000`) shielded from direct external traffic.
+* **Frontend Presentation Tier (`k8s/frontend.yaml`):** The Express frontend was deployed via a separate `Deployment` (`frontend-deployment`) running two replicated pods on port `3000`. Service discovery was cleanly decoupled from ephemeral pod IP addresses by injecting `BACKEND_URL=http://backend-service:5000/submit` as an environment variable. External user access was provisioned through a `NodePort` Service (`frontend-service`) mapping port `3000` to external `nodePort: 30080`.
+* **End-to-End Validation:** Applying all manifests declaratively (`kubectl apply -f k8s/`) scheduled four healthy pods (`2/2` backend and `2/2` frontend replicas). Exposing the frontend via `minikube service frontend-service --url` confirmed seamless browser access and verified that form submissions routed accurately across Kubernetes internal DNS to the Flask backend pods.
 
 ---
 
@@ -26,27 +28,5 @@ Kubernetes_Zaher/
 │   ├── backend.yaml          # Flask Backend Deployment (2 replicas) & ClusterIP Service
 │   └── frontend.yaml         # Express Frontend Deployment (2 replicas) & NodePort Service
 ├── Kubernetes_Zaher.docx     # Complete C1-level technical report with verification screenshots
-└── README.md                 # Project architecture and deployment documentation
-```
-
----
-
-## 3. Quick-Start Deployment Commands
-
-```bash
-# 1. Start Minikube cluster & configure local Docker daemon
-minikube start --driver=docker
-eval \$(minikube docker-env)
-
-# 2. Build container images directly inside Minikube
-docker build -t zaherkhan/k8s-backend:v1 ./backend
-docker build -t zaherkhan/k8s-frontend:v1 ./frontend
-
-# 3. Apply declarative Kubernetes manifests
-kubectl apply -f k8s/backend.yaml
-kubectl apply -f k8s/frontend.yaml
-
-# 4. Verify Pods, Deployments & Services, then expose Frontend URL
-kubectl get deployments,pods,services -o wide
-minikube service frontend-service --url
+└── README.md                 # C1-level architectural overview & deployment documentation
 ```
